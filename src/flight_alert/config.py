@@ -23,6 +23,22 @@ class Settings:
     provider: str
     state_db: Path
     max_routes: int
+    london_outbound_before: date | None
+    london_inbound_after: date | None
+
+    LONDON_AIRPORT_CODES: frozenset[str] = frozenset({"STN", "LGW", "LHR", "LTN", "LCY"})
+
+    @property
+    def london_origins(self) -> tuple[str, ...]:
+        return tuple(o for o in self.origins if o in self.LONDON_AIRPORT_CODES)
+
+    @property
+    def milan_origins(self) -> tuple[str, ...]:
+        return tuple(o for o in self.origins if o not in self.LONDON_AIRPORT_CODES)
+
+    @property
+    def london_no_price_cap(self) -> bool:
+        return bool(self.london_origins)
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> "Settings":
@@ -62,6 +78,8 @@ class Settings:
             provider=env.get("PROVIDER", "ryanair").strip().lower(),
             state_db=Path(env.get("STATE_DB", "offers.db")),
             max_routes=_positive_integer(env.get("MAX_ROUTES", "100"), "MAX_ROUTES"),
+            london_outbound_before=date.fromisoformat(env["LONDON_OUTBOUND_BEFORE"]) if env.get("LONDON_OUTBOUND_BEFORE") else None,
+            london_inbound_after=date.fromisoformat(env["LONDON_INBOUND_AFTER"]) if env.get("LONDON_INBOUND_AFTER") else None,
         )
 
 

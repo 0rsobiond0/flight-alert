@@ -35,16 +35,22 @@ def combine_one_way(
     min_nights: int,
     max_nights: int,
     passengers: int = 2,
+    outbound_before: date | None = None,
+    inbound_after: date | None = None,
 ) -> list[FlightOffer]:
     combined: list[FlightOffer] = []
     for out in outbound:
         if len(out.legs) != 1:
             continue
         out_leg = out.legs[0]
+        if outbound_before and out_leg.departure.date() >= outbound_before:
+            continue
         for back in inbound:
             if len(back.legs) != 1:
                 continue
             back_leg = back.legs[0]
+            if inbound_after and back_leg.departure.date() <= inbound_after:
+                continue
             nights = (back_leg.departure.date() - out_leg.departure.date()).days
             if (
                 out_leg.destination != back_leg.origin
@@ -94,8 +100,13 @@ class SearchEngine:
                 )
             return query_cache[key]
 
+        london_origins = set(self.settings.london_origins)
+
+        # --- Ricerca standard: origini non londinesi, soglia 100 € ---
         for destination in destinations:
             for origin in self.settings.origins:
+                if origin in london_origins:
+                    continue
                 for nights in range(self.settings.min_nights, self.settings.max_nights + 1):
                     try:
                         direct = query(origin, destination, nights)
@@ -110,11 +121,42 @@ class SearchEngine:
                         offers.extend(
                             offer
                             for offer in combine_one_way(
-                                outbound, inbound, self.settings.min_nights, self.settings.max_nights, self.settings.passengers
+                                outbound, inbound,
+                                self.settings.min_nights, self.settings.max_nights,
+                                self.settings.passengers,
                             )
                             if offer.nights == nights and offer.total_mandatory_eur <= self.settings.max_total_eur
                         )
-                    except Exception as exc:  # provider isolation is intentional
+                    except Exception as exc:
                         errors.append(f"{self.provider.name}:{origin}->{destination}:{exc}")
                         skipped += 1
+
+        # --- Ricerca Londra: andata entro outbound_before, ritorno dopo inbound_after ---
+        # Nessuna soglia di prezzo: invia sempre la combinazione più economica per destinazione.
+        if london_origins and self.settings.london_outbound_before:
+            london_best: dict[str, FlightOffer] = {}
+            outbound_before = self.settings.london_outbound_before
+            inbound_after = self.settings.london_inbound_after
+            for destination in destinations:
+                for origin in london_origins:
+                    try:
+                        outbound = query(origin, destination, 1)
+                        inbound = query(destination, origin, 1)
+                        completed += 2
+                        candidates = combine_one_way(
+                            outbound, inbound,
+                            self.settings.min_nights, self.settings.max_nights,
+                            self.settings.passengers,
+                            outbound_before=outbound_before,
+                            inbound_after=inbound_after,
+                        )
+                        for offer in candidates:
+                            key = f"{origin}:{destination}"
+                            if key not in london_best or offer.total_mandatory_eur < london_best[key].total_mandatory_eur:
+                                london_best[key] = offer
+                    except Exception as exc:
+                        errors.append(f"{self.provider.name}:LON:{origin}->{destination}:{exc}")
+                        skipped += 1
+            offers.extend(london_best.values())
+
         return SearchReport(offers, len(destinations), completed, skipped, errors)
