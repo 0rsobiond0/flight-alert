@@ -37,7 +37,7 @@ python3 -m venv "$APP_DIR/.venv"
 
 if [[ ! -f "$CONFIG_DIR/flight-alert.env" ]]; then
   install -o root -g "$SERVICE_USER" -m 0600 "$APP_DIR/.env.example" "$CONFIG_DIR/flight-alert.env"
-  echo "Created $CONFIG_DIR/flight-alert.env; edit Telegram credentials before production." >&2
+  echo "Created $CONFIG_DIR/flight-alert.env; edit SMTP and EMAIL_TO credentials before production." >&2
 fi
 
 install -o root -g root -m 0644 "$APP_DIR/deploy/flight-alert.service" /etc/systemd/system/flight-alert.service
