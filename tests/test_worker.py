@@ -9,7 +9,7 @@ from flight_alert.search import SearchReport
 from flight_alert.worker import build_provider, run_once
 
 
-def test_dry_run_worker_does_not_send_telegram(tmp_path, monkeypatch):
+def test_dry_run_worker_does_not_send_email(tmp_path, monkeypatch):
     monkeypatch.setenv("DRY_RUN", "true")
     monkeypatch.setenv("PROVIDER_URLS", "")
     settings = Settings.from_env()
@@ -19,9 +19,9 @@ def test_dry_run_worker_does_not_send_telegram(tmp_path, monkeypatch):
 
 def test_invalid_configuration_is_not_hidden(monkeypatch):
     monkeypatch.setenv("DRY_RUN", "false")
+    monkeypatch.delenv("EMAIL_TO", raising=False)
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
-    monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
-    with pytest.raises(ValueError, match="TELEGRAM_BOT_TOKEN"):
+    with pytest.raises(ValueError, match="EMAIL_TO"):
         Settings.from_env()
 
 

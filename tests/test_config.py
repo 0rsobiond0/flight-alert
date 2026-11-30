@@ -4,8 +4,7 @@ from flight_alert.config import Settings
 
 
 def test_defaults_match_agreed_search_scope(monkeypatch):
-    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "token")
-    monkeypatch.setenv("TELEGRAM_CHAT_ID", "chat")
+    monkeypatch.setenv("DRY_RUN", "true")
 
     settings = Settings.from_env()
 
@@ -15,28 +14,41 @@ def test_defaults_match_agreed_search_scope(monkeypatch):
     assert settings.max_nights == 4
     assert settings.max_total_eur == 100
     assert settings.check_interval_hours == 6
-    assert settings.dry_run is False
+    assert settings.dry_run is True
 
 
-def test_production_requires_telegram_credentials(monkeypatch):
+def test_production_requires_email_credentials(monkeypatch):
+    monkeypatch.delenv("EMAIL_TO", raising=False)
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
-    monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
     monkeypatch.delenv("DRY_RUN", raising=False)
 
-    with pytest.raises(ValueError, match="TELEGRAM_BOT_TOKEN"):
+    with pytest.raises(ValueError, match="EMAIL_TO"):
         Settings.from_env()
 
 
-def test_dry_run_allows_missing_telegram_credentials(monkeypatch):
+def test_production_email_requires_smtp_host(monkeypatch):
+    monkeypatch.setenv("DRY_RUN", "false")
+    monkeypatch.setenv("EMAIL_TO", "dest@example.com")
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.delenv("SMTP_USER", raising=False)
+    monkeypatch.delenv("SMTP_PASSWORD", raising=False)
+
+    with pytest.raises(ValueError, match="SMTP_HOST"):
+        Settings.from_env()
+
+
+def test_dry_run_allows_missing_credentials(monkeypatch):
     monkeypatch.setenv("DRY_RUN", "true")
-    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
-    monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
+    monkeypatch.delenv("EMAIL_TO", raising=False)
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.delenv("SMTP_USER", raising=False)
+    monkeypatch.delenv("SMTP_PASSWORD", raising=False)
 
     settings = Settings.from_env()
 
     assert settings.dry_run is True
-    assert settings.telegram_bot_token is None
-    assert settings.telegram_chat_id is None
+    assert settings.email_to is None
+    assert settings.smtp_host is None
 
 
 def test_rejects_invalid_night_range(monkeypatch):

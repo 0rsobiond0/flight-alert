@@ -8,9 +8,9 @@ from flight_alert.worker import run_once
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Search flight deals and send Telegram alerts")
+    parser = argparse.ArgumentParser(description="Search flight deals and send email alerts")
     parser.add_argument("--once", action="store_true", help="run one search cycle")
-    parser.add_argument("--dry-run", action="store_true", help="never send Telegram messages")
+    parser.add_argument("--dry-run", action="store_true", help="never send emails")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     if args.dry_run:

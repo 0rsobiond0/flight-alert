@@ -9,10 +9,10 @@ import httpx
 
 from flight_alert.alerts import AlertPolicy, format_offer
 from flight_alert.config import Settings
+from flight_alert.notify import EmailClient
 from flight_alert.providers.ryanair_api import RyanairApiProvider
 from flight_alert.search import SearchEngine, SearchReport
 from flight_alert.storage import OfferStore, offer_fingerprint
-from flight_alert.telegram import TelegramClient
 
 LOGGER = logging.getLogger("flight_alert")
 
@@ -30,18 +30,23 @@ def run_once(settings: Settings, store_path: Path | None = None) -> SearchReport
     store.initialize()
     report = SearchEngine(provider, settings).run_cycle()
     policy = AlertPolicy()
-    with httpx.Client() as http_client:
-        telegram = TelegramClient(settings.telegram_bot_token, settings.telegram_chat_id, http_client)
-        for offer in report.offers:
-            fingerprint = offer_fingerprint(offer)
-            should_send = policy.should_send(offer, store)
-            if should_send:
-                telegram.send(format_offer(offer), dry_run=settings.dry_run)
-            store.record(
-                offer,
-                fingerprint,
-                notified_at=None if settings.dry_run or not should_send else datetime.now(timezone.utc),
-            )
+    email = EmailClient(
+        settings.smtp_host,
+        settings.smtp_port,
+        settings.smtp_user,
+        settings.smtp_password,
+        settings.email_to,
+    )
+    for offer in report.offers:
+        fingerprint = offer_fingerprint(offer)
+        should_send = policy.should_send(offer, store)
+        if should_send:
+            email.send(format_offer(offer), dry_run=settings.dry_run)
+        store.record(
+            offer,
+            fingerprint,
+            notified_at=None if settings.dry_run or not should_send else datetime.now(timezone.utc),
+        )
     LOGGER.info(json.dumps({
         "event": "search_cycle",
         "destinations_checked": report.destinations_checked,

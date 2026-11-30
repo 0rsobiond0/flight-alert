@@ -25,6 +25,11 @@ class Settings:
     max_routes: int
     london_outbound_before: date | None
     london_inbound_after: date | None
+    smtp_host: str | None
+    smtp_port: int
+    smtp_user: str | None
+    smtp_password: str | None
+    email_to: str | None
 
     LONDON_AIRPORT_CODES: frozenset[str] = frozenset({"STN", "LGW", "LHR", "LTN", "LCY"})
 
@@ -46,10 +51,18 @@ class Settings:
         dry_run = _boolean(env.get("DRY_RUN", "false"))
         token = _optional(env.get("TELEGRAM_BOT_TOKEN"))
         chat_id = _optional(env.get("TELEGRAM_CHAT_ID"))
-        if not dry_run and not token:
-            raise ValueError("TELEGRAM_BOT_TOKEN is required unless DRY_RUN=true")
-        if not dry_run and not chat_id:
-            raise ValueError("TELEGRAM_CHAT_ID is required unless DRY_RUN=true")
+        smtp_host = _optional(env.get("SMTP_HOST"))
+        smtp_user = _optional(env.get("SMTP_USER"))
+        smtp_password = _optional(env.get("SMTP_PASSWORD"))
+        email_to = _optional(env.get("EMAIL_TO"))
+        if not dry_run and not token and not email_to:
+            raise ValueError("EMAIL_TO (or TELEGRAM_BOT_TOKEN) is required unless DRY_RUN=true")
+        if not dry_run and email_to and not smtp_host:
+            raise ValueError("SMTP_HOST is required when EMAIL_TO is set")
+        if not dry_run and email_to and not smtp_user:
+            raise ValueError("SMTP_USER is required when EMAIL_TO is set")
+        if not dry_run and email_to and not smtp_password:
+            raise ValueError("SMTP_PASSWORD is required when EMAIL_TO is set")
 
         origins = _csv(env.get("ORIGINS", "MXP,BGY,LIN"))
         if not origins:
@@ -80,6 +93,11 @@ class Settings:
             max_routes=_positive_integer(env.get("MAX_ROUTES", "100"), "MAX_ROUTES"),
             london_outbound_before=date.fromisoformat(env["LONDON_OUTBOUND_BEFORE"]) if env.get("LONDON_OUTBOUND_BEFORE") else None,
             london_inbound_after=date.fromisoformat(env["LONDON_INBOUND_AFTER"]) if env.get("LONDON_INBOUND_AFTER") else None,
+            smtp_host=smtp_host,
+            smtp_port=_integer(env.get("SMTP_PORT", "587"), "SMTP_PORT"),
+            smtp_user=smtp_user,
+            smtp_password=smtp_password,
+            email_to=email_to,
         )
 
 

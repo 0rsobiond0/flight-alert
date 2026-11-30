@@ -4,7 +4,6 @@ from decimal import Decimal
 from flight_alert.alerts import AlertPolicy, format_offer, offer_fingerprint
 from flight_alert.models import FlightLeg, FlightOffer
 from flight_alert.storage import OfferStore
-from flight_alert.telegram import TelegramClient
 
 
 def offer(price="80"):
@@ -34,6 +33,7 @@ def test_policy_realerts_after_ten_euro_drop(tmp_path):
     assert policy.should_send(offer("70"), store) is True
 
 
-def test_telegram_dry_run_does_not_require_network():
-    client = TelegramClient(None, None, None)
+def test_email_dry_run_does_not_require_network():
+    from flight_alert.notify import EmailClient
+    client = EmailClient(None, 587, None, None, None)
     assert client.send("hello", dry_run=True) is None
